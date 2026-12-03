@@ -58,6 +58,7 @@
 </div>
 <button id="mic" aria-label="說話">🎤</button>
 <div id="tip">再點一下就停止，文字會自動複製<br>回 LINE 點輸入框 → 貼上<br>開頭說「英文，…」「日文，…」就直接翻譯</div>
+<a id="safariBtn" class="big" style="display:none;text-align:center;line-height:52px;text-decoration:none">用 Safari 開啟</a>
 
 <div id="setup">
   <h2>設定</h2>
@@ -95,12 +96,26 @@ function keyFrom(text) {
   const m = String(text || "").match(/AIza[0-9A-Za-z_\-]{30,}/);
   return m ? m[0] : "";
 }
+function getKey() {
+  return store.get("key", "") || keyFrom(decodeURIComponent(location.hash || ""));
+}
 (function takeKeyFromLink() {
   const k = keyFrom(decodeURIComponent(location.hash || ""));
   if (k) store.set("key", k);
 })();
 
 let recorder = null, chunks = [], stream = null, startedAt = 0, timer = null, busy = false;
+const IN_LINE = /\bLine\//i.test(navigator.userAgent);
+const DONE_TEXT = IN_LINE ? "✅ 已複製！按左上角 ✕ 回聊天 → 點輸入框 → 貼上" : "✅ 已複製，回 LINE 點輸入框 → 貼上";
+if (IN_LINE) {
+  document.getElementById("tip").innerHTML = "說完再點一下，文字會自動複製<br>按左上角 ✕ 回到聊天 → 點輸入框 → 貼上<br>開頭說「英文，…」「日文，…」就直接翻譯";
+}
+function offerSafari(msg) {
+  setStatus(msg, "var(--red)");
+  const a = document.getElementById("safariBtn");
+  a.href = location.origin + location.pathname + "?openExternalBrowser=1" + location.hash;
+  a.style.display = "block";
+}
 
 function setStatus(t, color) { $("status").textContent = t; $("status").style.color = color || "var(--dim)"; }
 function vibrate() { if (navigator.vibrate) navigator.vibrate(30); }
@@ -114,11 +129,17 @@ function pickMime() {
 }
 
 async function start() {
-  if (!store.get("key", "")) { openSetup(); return; }
+  if (!getKey()) { openSetup(); return; }
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch (e) {
-    setStatus("沒有麥克風權限：請到 設定 → Safari → 麥克風 → 允許", "var(--red)");
+    if (IN_LINE) offerSafari("LINE 不讓這裡用麥克風：請到 設定 → LINE → 打開「麥克風」，或按下面「用 Safari 開啟」");
+    else setStatus("沒有麥克風權限：請到 設定 → Safari → 麥克風 → 允許", "var(--red)");
+    return;
+  }
+  if (!window.MediaRecorder) {
+    if (IN_LINE) offerSafari("這裡不能錄音，請按下面「用 Safari 開啟」");
+    else setStatus("這個瀏覽器不能錄音，請用 Safari 開啟", "var(--red)");
     return;
   }
   const mime = pickMime();
@@ -165,7 +186,7 @@ function b64(blob) {
 }
 
 async function ask(blob) {
-  const key = store.get("key", "");
+  const key = getKey();
   let system = PROMPT.system.replace("%EMOJI%", store.get("emoji", true) ? PROMPT.emoji : PROMPT.noEmoji)
     .replace("%DEFAULT%", store.get("simp", false) ? "簡體中文" : "繁體中文");
   const mime = /mp4|m4a|aac/.test(blob.type) ? "audio/mp4" : (blob.type || "audio/webm");
@@ -237,7 +258,7 @@ function stopAndSend() {
     if (!copied) {
       try { await navigator.clipboard.writeText(t); copied = true; } catch (e) {}
     }
-    setStatus(copied ? "✅ 已複製，回 LINE 點輸入框 → 貼上" : "按「再複製一次」就能貼上", copied ? "var(--green)" : "var(--amber)");
+    setStatus(copied ? DONE_TEXT : "按「再複製一次」就能貼上", copied ? "var(--green)" : "var(--amber)");
     done(true);
   }, (e) => {
     setStatus(e.message || String(e), "var(--red)");
@@ -304,7 +325,7 @@ $("histBtn").addEventListener("click", () => {
 });
 $("closeHist").addEventListener("click", () => { $("history").style.display = "none"; });
 
-if (!store.get("key", "")) openSetup();
+if (!getKey()) openSetup();
 </script>
 </body>
 </html>
