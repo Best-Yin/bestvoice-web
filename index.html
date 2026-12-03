@@ -71,7 +71,7 @@
   <label class="opt"><input type="checkbox" id="simp"> 平常輸出簡體字</label>
   <button class="big ghost" id="closeSetup">完成</button>
   <p style="margin-top:24px">提醒：免費版的內容 Google 可能拿去改進產品，病人姓名、病歷等敏感內容請不要用語音輸入。</p>
-  <p>版本 2.8</p>
+  <p>版本 2.9</p>
 </div>
 
 <div id="history">
@@ -210,7 +210,7 @@ async function groqListen(blob, terms) {
   return String(j.text || "").trim();
 }
 
-const HEDGE_MS = 1200, TIDY_WAIT_MS = 3500;
+const HEDGE_MS = 900, TIDY_WAIT_MS = 2500;
 
 // Whisper text made presentable without AI: full-width punctuation, spaces around English.
 function plainText(s) {
