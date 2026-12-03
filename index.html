@@ -71,7 +71,7 @@
   <label class="opt"><input type="checkbox" id="simp"> 平常輸出簡體字</label>
   <button class="big ghost" id="closeSetup">完成</button>
   <p style="margin-top:24px">提醒：免費版的內容 Google 可能拿去改進產品，病人姓名、病歷等敏感內容請不要用語音輸入。</p>
-  <p>版本 2.9</p>
+  <p>版本 3.0</p>
 </div>
 
 <div id="history">
@@ -211,6 +211,16 @@ async function groqListen(blob, terms) {
 }
 
 const HEDGE_MS = 900, TIDY_WAIT_MS = 2500;
+// Translation: the stronger model sounds far more natural; the fast one steps in after 6 s.
+const TRANSLATE_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"], TRANSLATE_HEDGE_MS = 6000;
+
+// Drop a leaked "English, ..." at the start of a translation (the spoken「英文，」instruction).
+function stripLanguageLabel(s) {
+  let out = String(s || "").replace(/^\s*(English|Japanese|French|German|Korean|Vietnamese|Indonesian|Malay|Russian|Czech|英文|日文|法文|德文|韓文|越南文|印尼文|馬來文|俄文|捷克文)\s*[,，:：]\s*/i, "");
+  if (!out.trim()) return s;
+  if (out !== s && /^[a-z]/.test(out)) out = out[0].toUpperCase() + out.slice(1);
+  return out;
+}
 
 // Whisper text made presentable without AI: full-width punctuation, spaces around English.
 function plainText(s) {
@@ -232,9 +242,10 @@ function mentionsLanguage(s) {
 }
 
 // Gemini tidies the text; a 2nd model starts if the 1st is slow or busy. null after capMs.
-function tidyFast(heard, capMs) {
+function tidyFast(heard, capMs, models, hedgeMs) {
   const extra = PROMPT.textInput.replace("%TEXT%", heard);
-  const models = MODELS.slice(0, 2);
+  models = (models || MODELS).slice(0, 2);
+  hedgeMs = hedgeMs || HEDGE_MS;
   return new Promise((resolve, reject) => {
     let launched = 0, failed = 0, settled = false, capT = 0, hedgeT = 0;
     const finish = (v, err) => {
@@ -252,7 +263,7 @@ function tidyFast(heard, capMs) {
       });
     };
     capT = setTimeout(() => finish(null), capMs);
-    hedgeT = setTimeout(launch, HEDGE_MS);
+    hedgeT = setTimeout(launch, hedgeMs);
     launch();
   });
 }
@@ -264,9 +275,11 @@ async function ask(blob) {
     try { heard = await groqListen(blob); } catch (e) { heard = ""; }
     if (heard) {
       const chinese = !mentionsLanguage(heard);
-      const t = await tidyFast(heard, chinese ? TIDY_WAIT_MS : 30000);
+      const t = chinese ? await tidyFast(heard, TIDY_WAIT_MS)
+        : await tidyFast(heard, 30000, TRANSLATE_MODELS, TRANSLATE_HEDGE_MS);
       if (t && !/台語|客家話|廣東話|不確定/.test(t.dialect || "")) {
         if (!t.output) t.output = plainText(t.transcript || heard);
+        else if (!chinese) t.output = stripLanguageLabel(t.output);
         return t;
       }
       // Plain dictation never waits long: Gemini slow or busy → type what Whisper heard.
