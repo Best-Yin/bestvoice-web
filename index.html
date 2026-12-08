@@ -71,7 +71,7 @@
   <label class="opt"><input type="checkbox" id="simp"> 平常輸出簡體字</label>
   <button class="big ghost" id="closeSetup">完成</button>
   <p style="margin-top:24px">提醒：免費版的內容 Google 可能拿去改進產品，病人姓名、病歷等敏感內容請不要用語音輸入。</p>
-  <p>版本 3.6</p>
+  <p>版本 3.8</p>
 </div>
 
 <div id="history">
@@ -212,7 +212,7 @@ async function groqListen(blob, terms) {
 
 const HEDGE_MS = 900, TIDY_WAIT_MS = 2500;
 // Translation: the stronger model sounds far more natural; the fast one steps in after 6 s.
-const TRANSLATE_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"], TRANSLATE_HEDGE_MS = 6000;
+const TRANSLATE_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"], TRANSLATE_HEDGE_MS = 2500;
 
 // Drop a leaked "English, ..." at the start of a translation (the spoken「英文，」instruction).
 function stripLanguageLabel(s) {
@@ -299,16 +299,21 @@ async function askGemini(blob, extra, models) {
     parts.push({ inline_data: { mime_type: mime, data: await b64(blob) } });
   }
   parts.push({ text: PROMPT.context + (extra ? "\n\n" + extra : "") });
-  const body = JSON.stringify({
+  const req = {
     contents: [{ role: "user", parts }],
     systemInstruction: { parts: [{ text: system }] },
     generationConfig: { temperature: 0.2, responseMimeType: "application/json", responseSchema: PROMPT.schema },
-  });
+  };
+  const body = JSON.stringify(req);
+  // Text only (tidy / translate): Gemini 3.x Flash and Flash-Lite answer ~3x faster without thinking.
+  req.generationConfig.thinkingConfig = { thinkingLevel: "minimal" };
+  const fastBody = JSON.stringify(req);
   let last = "";
   for (const model of (models || MODELS)) {
     let r;
+    const fast = !blob && /^gemini-3[.\d]*-flash/.test(model);
     try {
-      r = await fetch(BASE + model + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body });
+      r = await fetch(BASE + model + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: fast ? fastBody : body });
     } catch (e) { throw new Error("連不上網路，請檢查網路"); }
     const j = await r.json().catch(() => ({}));
     if (r.ok) {
