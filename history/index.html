@@ -57,6 +57,11 @@ button{cursor:pointer}
 .mic[aria-pressed="true"]{background:var(--qing);color:var(--card)}
 .mic svg{width:22px;height:22px}
 #micHint{font-size:13px;margin-top:-6px}
+.aiset{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.aiset[hidden],.aiform[hidden]{display:none}
+.aiform{display:flex;gap:8px}
+#aiKey{flex:1 1 auto;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:9px 12px;font-size:15px}
+.aiset .linkbtn{align-self:flex-start}
 .fres{display:flex;flex-direction:column;gap:16px}
 .fres:empty{display:none}
 .hit{display:flex;flex-direction:column;gap:8px}
@@ -77,6 +82,14 @@ button{cursor:pointer}
   <p class="msg" id="micHint">想用講的：點輸入框叫出鍵盤，按鍵盤上的麥克風鍵說，說完會自動找。</p>
   <div class="chips" id="qchips" aria-label="試試這些"></div>
   <div class="fres" id="fres" aria-live="polite"></div>
+  <div class="aiset" id="aiSet" hidden>
+    <p class="msg" id="aiState"></p>
+    <div class="aiform" id="aiForm" hidden>
+      <input id="aiKey" type="text" autocomplete="off" placeholder="貼上金鑰，或含金鑰的那條連結" aria-label="AI 金鑰">
+      <button class="go" type="button" id="aiSave">儲存</button>
+    </div>
+    <button class="linkbtn" type="button" id="aiToggle">設定 AI</button>
+  </div>
 </section>
 
 <style>
@@ -529,7 +542,8 @@ function runFind(viaUser){
   if(aiCtl){aiCtl.abort();aiCtl=null}
   if(norm(raw).length<2){box.innerHTML=`<p class="msg">請打一件事，例如「麥哲倫出海」。</p>`;return}
   const hits=findLocal(raw);
-  if(hits.length&&!(hits.fallback&&viaUser&&typeof sampleFn==="function")){
+  const strong=hits.length&&!hits.fallback&&!hits.note;
+  if(hits.length&&(strong||!viaUser||typeof sampleFn!=="function")){
     let h=(hits.note?`<p class="msg">${hits.note}</p>`:"")+hits.map((e,i)=>hitHTML(e,i===0)).join("");
     h+=`<button class="ghost" type="button" data-ai="1">都不是我要找的，請 AI 找</button>`;
     box.innerHTML=h;return;
@@ -541,43 +555,114 @@ function runFind(viaUser){
   if(sampleFn==="pending")box.innerHTML=`<p class="msg">這裡的資料還沒有收這件事。AI 搜尋正在連線，過幾秒再按一次「找」。</p>`;
   else box.innerHTML=`<p class="msg">這裡還沒收這件事。試試只說人名、地名或事件名，例如「拿破崙」「捷克」。知道大概年份的話，也可以用下面的年份查詢。</p>`;
 }
+const aiIndex=()=>EV.map(e=>`${e.id} ${yTxt(e.y)} ${e.eu?e.c:e.w+" / "+e.c}`).join("\n");
 async function askAI(raw){
   const box=$("#fres");box.innerHTML="";
   const wrap=document.createElement("div");wrap.className="hit";
   const head=document.createElement("div");head.className="hit";
-  const txt=document.createElement("div");txt.className="aitext";txt.textContent="正在找這件事的年份，請稍等。";
+  const txt=document.createElement("div");txt.className="aitext";txt.textContent="AI 正在找這件事，請稍等。";
   const note=document.createElement("p");note.className="msg";note.textContent="這則的年份和內容由 AI 判斷，可能有錯，正式講解前請再核對。藍色的朝代與皇帝取自本頁年表。";
   wrap.append(head,txt,note);box.append(wrap);
-  let shownY=null;const now=new Date().getFullYear();
-  const paint=full=>{
-    const m=full.match(/^\s*YEAR\s*=\s*(-?\d+)[^\n]*\n?/);
-    let body=m?full.slice(m[0].length):(/^\s*Y/.test(full)&&!full.includes("\n")?"":full);
+  let shownY=null,picked=false;const now=new Date().getFullYear();
+  if(aiCtl)aiCtl.abort();
+  aiCtl=new AbortController();const ctl=aiCtl;
+  const paint=(full,done)=>{
+    if(picked)return;
+    const pm=full.match(/^\s*PICK\s*=\s*([^\n]*)(\n|$)/);
+    let rest=full;
+    if(pm){
+      if(!pm[2]&&!done)return;
+      const evs=pm[1].split(/[,，、\s]+/).filter(s=>/^e\d+$/.test(s)).map(id=>EV.find(e=>e.id===id)).filter(Boolean).slice(0,3);
+      if(evs.length){
+        picked=true;
+        box.innerHTML=`<p class="msg">AI 聽懂之後，幫你對到這幾則：</p>`+evs.map((e,i)=>hitHTML(e,i===0)).join("");
+        try{ctl.abort()}catch(_){}
+        return;
+      }
+      rest=full.slice(pm[0].length);
+    }else if(/^\s*P/.test(full)&&!full.includes("\n")&&!done)return;
+    const m=rest.match(/^\s*YEAR\s*=\s*(-?\d+)[^\n]*\n?/);
+    const body=m?rest.slice(m[0].length):(/^\s*Y/.test(rest)&&!rest.includes("\n")?"":rest);
     if(body.trim())txt.textContent=body.trim();
     if(m){const y=parseInt(m[1],10);
       if(y!==shownY&&y!==0&&y>=-3000&&y<=now){shownY=y;
         head.innerHTML=`<div class="hit-h"><span>${y<0?"西元前":"西元"}</span><span class="num">${Math.abs(y)}</span><span>年</span><small>AI 判斷的年份</small></div>`+regHTML(y);}}
   };
-  const prompt=`你是熟悉世界史與中國史的資深領隊講師。使用者會說一個歷史事件，說法可能不精確，甚至把人名或地名記錯。請先判斷他指的是哪件事、發生在西元哪一年。
-第一行只寫 YEAR=數字，西元前用負數，例如 YEAR=1519 或 YEAR=-44。事件跨好幾年就寫最關鍵的那一年。完全無法判斷才寫 YEAR=0。
-第二行起用臺灣慣用的繁體中文，口語、好懂，不要使用 Markdown 符號，也不要用破折號。依序寫四段，每段開頭用括號標題：
-【事件】是哪件事、哪一年，兩三句。使用者的說法如果有誤，例如把哥倫布的事說成麥哲倫，在這裡客氣地更正，並把兩件事的年份都寫出來。
+  const prompt=`你是熟悉世界史與中國史的資深領隊講師。使用者用講的問了一件歷史上的事，說法可能不精確，也可能把人名或地名記錯。
+下面是 App 裡已經寫好的資料清單，每行是「編號 年份 標題」：
+${aiIndex()}
+
+第一行只寫 PICK=。如果清單裡有哪幾則就是在講使用者問的那件事，寫出編號，最多三個，最符合的排前面，用逗號分開，例如 PICK=e12,e40，然後就結束，後面什麼都不要寫。地點相同但講的是別件事的不算。清單裡沒有，就寫 PICK=NONE，然後接著寫：
+第二行只寫 YEAR=數字，西元前用負數，例如 YEAR=1519 或 YEAR=-44。事件跨好幾年就寫最關鍵的那一年。完全無法判斷才寫 YEAR=0。
+第三行起用臺灣慣用的繁體中文，口語、好懂、帶一點幽默，不要使用 Markdown 符號，也不要用破折號。依序寫四段，每段開頭用括號標題：
+【事件】是哪件事、哪一年，兩三句。使用者的說法如果有誤，在這裡客氣地更正。
 【同時的中國】朝代、在位皇帝與年號，以及同一時期的大事，兩三句。
 【對照】兩邊放在一起看，有什麼有意思的對比，一兩句。
-【故事】一個可以在遊覽車上講給團員聽的小故事，四五句。
-年代不確定或屬於傳說的地方要直接說明，不可以編造。全文不超過 380 字。
-使用者說的事件：「${raw}」`;
-  aiCtl=new AbortController();const ctl=aiCtl;
+【故事】一個可以在遊覽車上講給團員聽、聽了會笑的小故事，四五句。
+年代不確定或屬於傳說的地方要直接說明，不可以編造。全文不超過 400 字。
+使用者說的話：「${raw}」`;
   try{
-    const r=await sampleFn(prompt,{signal:ctl.signal,onText:({text})=>{if(text)paint(text)}});
-    if(r&&r.text)paint(r.text);
+    const r=await sampleFn(prompt,{signal:ctl.signal,onText:({text})=>{if(text)paint(text,false)}});
+    if(r&&r.text)paint(r.text,true);
   }catch(err){
-    if(ctl.signal.aborted)return;
+    if(ctl.signal.aborted||picked)return;
     const code=err&&err.code;
     if(code==="not_granted"){sampleFn=null;document.body.classList.remove("ai");txt.textContent="這個頁面沒有取得使用 AI 的許可，所以只能查已經收錄的事件。"}
-    else if(code==="rate_limited")txt.textContent="問得太頻繁了，請過一兩分鐘再試。";
+    else if(code==="rate_limited")txt.textContent="AI 現在太忙或額度用完了，過一兩分鐘再試。";
+    else if(code==="bad_key"){txt.textContent="金鑰不正確，請按下面的「設定 AI」重新貼上。"}
+    else if(code==="network")txt.textContent="連不上網路，請檢查網路後再試。";
     else txt.textContent="這次沒有找成功，請再按一次「找」。";
   }
 }
+// ---------- 獨立網頁版接 Gemini（金鑰只存在這支手機，和 BestVoice 共用） ----------
+const GEM_MODELS=["gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"];
+const GEM_BASE="https://generativelanguage.googleapis.com/v1beta/models/";
+const keyFrom=t=>{const m=String(t||"").match(/AIza[0-9A-Za-z_\-]{30,}/);return m?m[0]:""};
+function getKey(){try{const v=localStorage.getItem("bv_key");return v?(JSON.parse(v)||""):""}catch(_){return ""}}
+function setKey(k){try{localStorage.setItem("bv_key",JSON.stringify(k));return true}catch(_){return false}}
+async function geminiAsk(prompt,opts){
+  const key=getKey();if(!key)throw {code:"bad_key"};
+  const body=JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.3}});
+  let last="";
+  for(const model of GEM_MODELS){
+    let r;
+    try{r=await fetch(GEM_BASE+model+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body,signal:opts&&opts.signal})}
+    catch(e){if(e&&e.name==="AbortError")throw e;throw {code:"network"}}
+    const j=await r.json().catch(()=>({}));
+    if(r.ok){
+      const parts=(((j.candidates||[])[0]||{}).content||{}).parts||[];
+      const text=parts.filter(x=>!x.thought).map(x=>x.text||"").join("");
+      if(text)return {text};
+      last="empty";continue;
+    }
+    if(/API key not valid|API_KEY_INVALID/.test(JSON.stringify(j)))throw {code:"bad_key"};
+    last=String(r.status);
+    if(![429,404,500,503].includes(r.status))throw {code:"upstream"};
+  }
+  throw {code:last==="429"?"rate_limited":"upstream"};
+}
+function refreshAI(){
+  if(window.claude)return;
+  const k=getKey();
+  sampleFn=k?geminiAsk:null;
+  document.body.classList.toggle("ai",!!k);
+  $("#aiSet").hidden=false;
+  $("#aiState").textContent=k?`AI 已接上（金鑰尾碼 ${k.slice(-4)}）。講什麼都可以，資料裡沒有的會由 AI 回答。`:"AI 還沒接上，所以只找得到已經收錄的事件。貼上 BestVoice 用的那把金鑰，或含金鑰的那條連結，就能問任何事。";
+  $("#aiToggle").textContent=k?"更換金鑰":"設定 AI";
+}
+$("#aiToggle").addEventListener("click",()=>{const f=$("#aiForm");f.hidden=!f.hidden;if(!f.hidden)$("#aiKey").focus()});
+$("#aiSave").addEventListener("click",()=>{
+  const k=keyFrom($("#aiKey").value);
+  if(!k){$("#aiState").textContent="這不是金鑰。請貼上 AIza 開頭的那一串，或含有它的連結。";return}
+  if(!setKey(k)){$("#aiState").textContent="這支手機的瀏覽器不讓網頁存資料，金鑰存不進去。";return}
+  $("#aiKey").value="";$("#aiForm").hidden=true;refreshAI();
+});
+(()=>{
+  if(window.claude)return;
+  const k=keyFrom(decodeURIComponent(location.hash||""));
+  if(k){setKey(k);try{history.replaceState(null,"",location.pathname+location.search)}catch(_){}}
+  refreshAI();
+})();
 const QEX=["麥哲倫出海","王莽新政","捷克什麼時候成立","秦始皇登基","庫克船長到澳洲","鄭成功"];
 $("#qchips").innerHTML=QEX.map(t=>`<button class="chip" type="button" data-q="${t}">${t}</button>`).join("");
 $("#qchips").addEventListener("click",ev=>{const b=ev.target.closest("[data-q]");if(!b)return;$("#q").value=b.dataset.q;runFind(true)});
@@ -618,7 +703,8 @@ document.addEventListener("click",ev=>{
   if(ev.target.closest("[data-ai]"))askAI($("#q").value.trim().slice(0,80));
 });
 (async()=>{
-  try{sampleFn=(window.claude&&typeof window.claude.use==="function")?await window.claude.use("sample"):null}catch(_){sampleFn=null}
+  if(!window.claude)return;
+  try{sampleFn=(typeof window.claude.use==="function")?await window.claude.use("sample"):null}catch(_){sampleFn=null}
   if(typeof sampleFn==="function")document.body.classList.add("ai");
 })();
 
