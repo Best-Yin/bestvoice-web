@@ -63,7 +63,7 @@ button{cursor:pointer}
 .mic svg{width:22px;height:22px}
 #micHint{font-size:13px;margin-top:-6px}
 .aiset{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
-.aiset[hidden],.aiform[hidden]{display:none}
+.aiset[hidden],.aiform[hidden],.aiset .linkbtn[hidden]{display:none}
 .aiform{display:flex;gap:8px}
 #aiKey{flex:1 1 auto;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:9px 12px;font-size:15px}
 .aiset .linkbtn{align-self:flex-start}
@@ -558,6 +558,7 @@ function runFind(viaUser){
     box.innerHTML=`<p class="msg">這裡還沒收這件事，按「找」交給 AI 查。</p>`;return;
   }
   if(sampleFn==="pending")box.innerHTML=`<p class="msg">這裡的資料還沒有收這件事。AI 搜尋正在連線，過幾秒再按一次「找」。</p>`;
+  else if(!window.claude&&!getKey())box.innerHTML=`<p class="msg">這件事不在已經寫好的資料裡，要接上 AI 才答得出來。請在下面那一格貼上金鑰，貼一次就好。</p>`;
   else box.innerHTML=`<p class="msg">這裡還沒收這件事。試試只說人名、地名或事件名，例如「拿破崙」「捷克」。知道大概年份的話，也可以用下面的年份查詢。</p>`;
 }
 const aiIndex=()=>EV.map(e=>`${e.id} ${yTxt(e.y)} ${e.eu?e.c:e.w+" / "+e.c}`).join("\n");
@@ -652,8 +653,9 @@ function refreshAI(){
   sampleFn=k?geminiAsk:null;
   document.body.classList.toggle("ai",!!k);
   $("#aiSet").hidden=false;
-  $("#aiState").textContent=k?`AI 已接上（金鑰尾碼 ${k.slice(-4)}）。講什麼都可以，資料裡沒有的會由 AI 回答。`:"AI 還沒接上，所以只找得到已經收錄的事件。貼上 BestVoice 用的那把金鑰，或含金鑰的那條連結，就能問任何事。";
+  $("#aiState").textContent=k?`AI 已接上（金鑰尾碼 ${k.slice(-4)}）。講什麼都可以，資料裡沒有的會由 AI 回答。`:"AI 還沒接上，所以只找得到已經寫好的那些事。把 BestVoice 的金鑰（AIza 開頭），或你傳給老婆的那條 BestVoice 連結貼在下面，按儲存，之後問什麼都可以。";
   $("#aiToggle").textContent=k?"更換金鑰":"設定 AI";
+  $("#aiToggle").hidden=!k;$("#aiForm").hidden=!!k;
 }
 $("#aiToggle").addEventListener("click",()=>{const f=$("#aiForm");f.hidden=!f.hidden;if(!f.hidden)$("#aiKey").focus()});
 $("#aiSave").addEventListener("click",()=>{
