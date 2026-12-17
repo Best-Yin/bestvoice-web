@@ -899,9 +899,11 @@ function translateTitles(els){
     lines.forEach((s,i)=>{const zh=s.replace(/^\d+[.、．)]\s*/,"").replace(/^[「『"]|[」』"]$/g,"").trim();if(zh&&els[i].isConnected){els[i].textContent=zh;els[i].title=titles[i]}});
   }).catch(()=>{});
 }
+const CLS={Paintings:"繪畫",Painting:"繪畫",Calligraphy:"書法",Sculpture:"雕塑",Ceramics:"陶瓷",Porcelain:"瓷器",Jade:"玉器",Lacquer:"漆器",Metalwork:"金屬器",Bronzes:"青銅器",Bronze:"青銅器",Gold:"金器",Silver:"銀器",Textiles:"織品",Tapestries:"掛毯",Costumes:"服飾",Prints:"版畫",Drawings:"素描",Manuscripts:"手抄本",Books:"書籍",Glass:"玻璃",Enamels:"琺瑯",Ivories:"象牙",Ivory:"象牙",Jewelry:"首飾",Coins:"錢幣",Furniture:"家具",Woodwork:"木器",Stone:"石器",Mosaics:"馬賽克",Maps:"地圖",Photographs:"照片",Shields:"盾牌",Armor:"盔甲",Helmets:"頭盔",Swords:"刀劍",Daggers:"短劍",Firearms:"槍械",Musical:"樂器",Clocks:"鐘錶",Vases:"瓶"};
+function clsZh(o){const k=String(o.classification||"").split(/[-|]/)[0].trim();return CLS[k]||CLS[k.split(" ")[0]]||""}
 function itemHTML(o,cn){
   const title=o.title||o.objectName||"";
-  const sub=[oDate(o),cn?cnDyn(o):westName(o)].filter(Boolean).join(" / ");
+  const sub=[oDate(o),cn?cnDyn(o):westName(o),clsZh(o)].filter(Boolean).join(" / ");
   return `<a class="p-item" href="${esc(o.objectURL)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(o.primaryImageSmall)}" alt="${esc(title)}"><span class="p-t" data-en="${esc(title)}">${esc(title)}</span><span class="p-d">${esc(sub)}</span></a>`;
 }
 async function loadPeriod(el){
