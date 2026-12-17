@@ -180,6 +180,28 @@ details[open] summary::after{content:"收起"}
 body:not(.ai) [data-more],body:not(.ai) [data-ai]{display:none}
 .pair.hit .box{border-color:var(--qing);box-shadow:0 0 0 2px var(--qing-soft)}
 </style>
+<style>
+.period{display:flex;flex-direction:column;gap:10px;padding:4px 14px 14px;min-height:1px}
+.period.flat{padding:4px 0 0}
+.p-h{margin:0;font-family:var(--f-body);font-size:12px;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.p-row{display:flex;flex-direction:column;gap:6px}
+.p-tag{font-size:12.5px;font-weight:700;letter-spacing:.06em}
+.p-tag.w{color:var(--jin)}
+.p-tag.c{color:var(--qing)}
+.p-tag small{font-weight:400;color:var(--muted);letter-spacing:0;margin-left:6px}
+.p-items{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.p-items .msg{grid-column:1/-1;font-size:13.5px}
+.p-item{display:flex;flex-direction:column;gap:3px;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.p-item img{display:block;width:100%;aspect-ratio:1/1;object-fit:contain;background:var(--paper)}
+.p-t{font-size:13.5px;font-weight:500;line-height:1.45;padding:4px 8px 0}
+.p-d{font-size:12px;color:var(--muted);line-height:1.45;padding:0 8px 8px}
+.p-wiki{display:flex;flex-direction:column;gap:6px}
+.p-wl ul{margin:0;padding-left:1.15em;display:flex;flex-direction:column;gap:4px}
+.p-wl li{font-size:14px;line-height:1.65}
+.p-wl .msg{font-size:13.5px}
+.period a.p-link,.p-src a{color:var(--qing);font-weight:700;font-size:13.5px;text-underline-offset:3px}
+.p-src{font-size:12px;color:var(--muted);line-height:1.6}
+</style>
 <section aria-labelledby="tlH">
   <div class="tl-head">
     <h2 id="tlH">照國家看年表</h2>
@@ -192,7 +214,7 @@ body:not(.ai) [data-more],body:not(.ai) [data-ai]{display:none}
 <style>
 .foot{color:var(--muted);font-size:13px;line-height:1.7;border-top:1px solid var(--line);padding-top:14px}
 </style>
-<p class="foot">年代依通行說法，商周以前是推估值，帶「約」字的年份同樣是約數。皇帝在位年以西曆的即位到去世計算，和年號紀年可能差一年。</p>
+<p class="foot">年代依通行說法，商周以前是推估值，帶「約」字的年份同樣是約數。皇帝在位年以西曆的即位到去世計算，和年號紀年可能差一年。文物圖片來自大都會藝術博物館開放館藏（公有領域），每年的大事來自中文維基百科，點圖片或連結可以看原始頁面。</p>
 
 </main>
 <script>
@@ -426,7 +448,7 @@ function lookup(y){
     const when=d===0?"同一年":d>0?`${d} 年後`:`${-d} 年前`;
     h+=`<button type="button" data-go="${e.id}"><span class="when">${when}</span><span class="what">${rgName(e.r)}：${e.w}</span><span class="cn">${e.eu?"同時的歐洲 / "+e.eu.map(u=>u[0]).join("、"):e.d+" / "+e.c}</span></button>`;
   });
-  h+=`</div>`;
+  h+=`</div>`+`<div class="period flat" data-py="${y}" data-pr="${""}"><h4 class="p-h">同一時期的東西方文物</h4></div>`;
   box.innerHTML=h;
 }
 function runLookup(){
@@ -454,6 +476,7 @@ function boxHTML(e,tag,open){
   return `<div class="box">${e.eu?cn+wd:wd+cn}
 <details${open?" open":""}><summary>${st.length>1?`可以講的故事，共 ${st.length} 則`:"講給團員聽的故事"}</summary>
 ${st.map(s=>`<div class="story">${s[0]?`<h4>${s[0]}</h4>`:""}<p>${s[1]}</p></div>`).join("")}
+<div class="period" data-py="${e.y}" data-pr="${e.r}"><h4 class="p-h">同一時期的東西方文物</h4></div>
 ${nb.length?`<div class="also"><h4>同一個時代，別的地方</h4>${nb.map(o=>`<button type="button" data-go="${o.x.id}"><span class="num">${fy(o.x.y)}</span><span>${rgName(o.x.r)}：${o.x.w}</span></button>`).join("")}</div>`:""}
 <button class="ghost more" type="button" data-more="${e.id}">請 AI 再多講一點</button>
 </details></div>`;
@@ -592,7 +615,7 @@ async function askAI(raw){
     if(body.trim())txt.textContent=body.trim();
     if(m){const y=parseInt(m[1],10);
       if(y!==shownY&&y!==0&&y>=-3000&&y<=now){shownY=y;
-        head.innerHTML=`<div class="hit-h"><span>${y<0?"西元前":"西元"}</span><span class="num">${Math.abs(y)}</span><span>年</span><small>AI 判斷的年份</small></div>`+regHTML(y);}}
+        head.innerHTML=`<div class="hit-h"><span>${y<0?"西元前":"西元"}</span><span class="num">${Math.abs(y)}</span><span>年</span><small>AI 判斷的年份</small></div>`+regHTML(y)+`<div class="period flat" data-py="${y}" data-pr="${guessRegion(raw)}"><h4 class="p-h">同一時期的東西方文物</h4></div>`;}}
   };
   const prompt=`你是熟悉世界史與中國史的資深領隊講師。使用者用講的問了一件歷史上的事，說法可能不精確，也可能把人名或地名記錯。
 下面是 App 裡已經寫好的資料清單，每行是「編號 年份 標題」：
@@ -771,6 +794,159 @@ document.addEventListener("click",ev=>{
   });
 })();
 
+// ---------- 同一時期的東西方文物（大都會博物館開放館藏）與這一年的世界大事（中文維基百科） ----------
+const MET="https://collectionapi.metmuseum.org/public/collection/";
+// 當地那一側用什麼條件找：一般字是文化 / 國籍（artistOrCulture），@ 開頭是出土或製作地（geoLocation）
+const MQ={it:["Italian","Roman"],gr:["Greek","Byzantine"],fr:["French","Frankish"],uk:["British","English"],ce:["German","Austrian","Bohemian"],ib:["Spanish","Portuguese"],ru:["Russian","Scandinavian"],me:["@Egypt","@Iran","@Iraq"],us:["American"],jp:["Japan"],au:["@Australia","@New Zealand","British"]};
+const MQ_EU=["@Europe","Italian","French"],MQ_CN=["@China","China"];
+const CWEST={"New Zealand":"紐西蘭",Italian:"義大利",Venetian:"威尼斯",Florentine:"佛羅倫斯",Roman:"古羅馬",Etruscan:"伊特拉斯坎",Greek:"希臘",Byzantine:"拜占庭",French:"法國",Frankish:"法蘭克",Merovingian:"墨洛溫",British:"英國",English:"英格蘭",Scottish:"蘇格蘭",Irish:"愛爾蘭",German:"德國",Austrian:"奧地利",Bohemian:"波希米亞",Hungarian:"匈牙利",Swiss:"瑞士",Polish:"波蘭",Netherlandish:"尼德蘭",Flemish:"法蘭德斯",Dutch:"荷蘭",Belgian:"比利時",Spanish:"西班牙",Portuguese:"葡萄牙",Visigothic:"西哥德",Russian:"俄羅斯",Swedish:"瑞典",Norwegian:"挪威",Danish:"丹麥",Scandinavian:"北歐",Viking:"維京",Celtic:"凱爾特",Langobardic:"倫巴底",Coptic:"科普特",Egyptian:"埃及",Egypt:"埃及",Iran:"伊朗",Iraq:"伊拉克",Turkish:"土耳其",Ottoman:"鄂圖曼",Islamic:"伊斯蘭",Japanese:"日本",Japan:"日本",American:"美國",Australia:"澳洲",Europe:"歐洲"};
+const CDYN=[["Spring and Autumn","春秋"],["Warring States","戰國"],["Western Zhou","西周"],["Eastern Zhou","東周"],["Northern Zhou","北周"],["Western Han","西漢"],["Eastern Han","東漢"],["Three Kingdoms","三國"],["Western Jin","西晉"],["Eastern Jin","東晉"],["Six Dynasties","六朝"],["Northern Wei","北魏"],["Eastern Wei","東魏"],["Western Wei","西魏"],["Northern Qi","北齊"],["Northern dynasties","北朝"],["Southern dynasties","南朝"],["Five Dynasties","五代"],["Northern Song","北宋"],["Southern Song","南宋"],["Neolithic","新石器時代"],["Shang","商"],["Zhou","周"],["Qin","秦"],["Han","漢"],["Sui","隋"],["Tang","唐"],["Liao","遼"],["Song","宋"],["Jin","金"],["Yuan","元"],["Ming","明"],["Qing","清"]];
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const wordRe=k=>new RegExp("(^|[^A-Za-z])"+k+"([^A-Za-z]|$)");
+function cnDyn(o){
+  const s=[o.dynasty,o.period].filter(Boolean).join(" ");
+  for(const [k,v] of CDYN)if(wordRe(k).test(s))return k==="Jin"&&o.objectEndDate<1000?"晉":v;
+  return "";
+}
+function westName(o){
+  const s=[o.culture,o.artistNationality,o.country].filter(Boolean).join(" ");
+  for(const k in CWEST)if(wordRe(k).test(s))return CWEST[k];
+  return "";
+}
+function oDate(o){
+  const a=o.objectBeginDate,b=o.objectEndDate,f=v=>v<0?"前 "+(-v):""+v;
+  if(!Number.isFinite(a)||!Number.isFinite(b))return o.objectDate||"";
+  return a===b?f(a)+" 年":"約 "+f(a)+" 到 "+f(b)+" 年";
+}
+async function metJSON(path,signal){
+  const r=await fetch(MET+path,{signal});
+  if(!r.ok)throw new Error("met "+r.status);
+  return r.json();
+}
+async function metIDs(term,lo,hi,hl){
+  const p=new URLSearchParams({hasImages:"true",dateBegin:String(lo),dateEnd:String(hi),limit:hl?"30":"60"});
+  if(term[0]==="@")p.set("geoLocation",term.slice(1));else{p.set("artistOrCulture","true");p.set("q",term)}
+  if(hl)p.set("isHighlight","true");
+  const j=await metJSON("v1.1/search?"+p);
+  return j.objectIDs||[];
+}
+async function metPick(lists,y){
+  // 每個條件輪流取，最多看 10 件，留下有圖、屬公有領域的，再挑年代最接近的兩件
+  const ids=[],seen=new Set();
+  for(let i=0;ids.length<10&&lists.some(l=>i<l.length);i++)for(const l of lists)if(i<l.length&&!seen.has(l[i])&&ids.length<10){seen.add(l[i]);ids.push(l[i])}
+  const objs=(await Promise.all(ids.map(id=>metJSON("v1/objects/"+id).catch(()=>null)))).filter(o=>o&&o.primaryImageSmall&&o.isPublicDomain);
+  const mid=o=>(o.objectBeginDate+o.objectEndDate)/2;
+  objs.sort((p,q)=>Math.abs(mid(p)-y)-Math.abs(mid(q)-y)||(p.objectEndDate-p.objectBeginDate)-(q.objectEndDate-q.objectBeginDate));
+  return objs.slice(0,2);
+}
+async function metSide(terms,y){
+  const now=new Date().getFullYear();
+  const base=y>=1400?10:y>=1000?25:y>=0?50:100;
+  let tries=0,fails=0;
+  for(const w of [base,base*3,base*8]){
+    const lo=y-w,hi=Math.min(y+w,now);
+    for(const hl of [true,false]){
+      const lists=await Promise.all(terms.map(t=>{tries++;return metIDs(t,lo,hi,hl).catch(()=>{fails++;return []})}));
+      const n=new Set(lists.flat()).size;
+      if(n>=2||(!hl&&n)){const objs=await metPick(lists,y);if(objs.length)return {w,objs}}
+    }
+  }
+  if(tries&&fails===tries)throw new Error("met unreachable");
+  return {w:0,objs:[]};
+}
+async function wikiYear(y){
+  const t=(y<0?"前"+(-y):""+y)+"年";
+  const u="https://zh.wikipedia.org/w/api.php?"+new URLSearchParams({action:"parse",page:t,prop:"text",format:"json",formatversion:"2",origin:"*",redirects:"1",variant:"zh-tw",disablelimitreport:"1",disableeditsection:"1",disabletoc:"1"});
+  const r=await fetch(u);
+  if(!r.ok)throw new Error("wiki "+r.status);
+  const j=await r.json();
+  const url="https://zh.wikipedia.org/zh-tw/"+encodeURIComponent(t);
+  if(!j.parse||!j.parse.text)return {t,url,items:[]};
+  const doc=new DOMParser().parseFromString(j.parse.text,"text/html");
+  doc.querySelectorAll("sup,style,.mw-empty-elt").forEach(x=>x.remove());
+  const h=[...doc.querySelectorAll("h2")].find(x=>/大事/.test(x.textContent));
+  const items=[];
+  if(h){
+    const clean=s=>s.replace(/\s+/g," ").replace(/\s*[—–]{1,2}\s*/g,"：").trim();
+    const own=li=>clean([...li.childNodes].filter(n=>!(n.nodeType===1&&/^(UL|OL)$/.test(n.tagName))).map(n=>n.textContent).join(""));
+    let n=(h.closest(".mw-heading")||h).nextElementSibling,sub="";
+    while(n&&items.length<12&&!(n.matches(".mw-heading2")||n.tagName==="H2")){
+      if(n.matches(".mw-heading3,.mw-heading4")||/^H[34]$/.test(n.tagName))sub=clean(n.textContent);
+      else n.querySelectorAll("li").forEach(li=>{
+        if(li.querySelector("ul,ol")||items.length>=12)return;
+        let s=clean(li.textContent);
+        const p=li.parentElement&&li.parentElement.closest("li");
+        if(p){const pre=own(p);if(pre)s=pre.replace(/[：:]$/,"")+"："+s}
+        if(sub&&!s.startsWith(sub))s=sub+"："+s;
+        if(s.length>1)items.push(s);
+      });
+      n=n.nextElementSibling;
+    }
+  }
+  return {t,url,items};
+}
+const PCACHE=new Map();
+function cached(k,fn){if(!PCACHE.has(k)){const p=fn();PCACHE.set(k,p);p.catch(()=>PCACHE.delete(k))}return PCACHE.get(k)}
+let trQ=Promise.resolve();
+function translateTitles(els){
+  if(typeof sampleFn!=="function"||!els.length)return;
+  const titles=els.map(x=>x.dataset.en);
+  trQ=trQ.then(async()=>{
+    const prompt=`把下面這些博物館文物的英文名稱翻成臺灣慣用的繁體中文名稱，人名、地名用通行譯名，每個名稱盡量精簡。照順序每行輸出一個譯名，前面加上原本的編號，不要加任何說明，行數必須和輸入相同。\n`+titles.map((t,i)=>`${i+1}. ${t}`).join("\n");
+    const r=await sampleFn(prompt,{});
+    const lines=String(r&&r.text||"").split("\n").map(s=>s.trim()).filter(s=>/^\d+[.、．)]/.test(s));
+    if(lines.length!==titles.length)return;
+    lines.forEach((s,i)=>{const zh=s.replace(/^\d+[.、．)]\s*/,"").replace(/^[「『"]|[」』"]$/g,"").trim();if(zh&&els[i].isConnected){els[i].textContent=zh;els[i].title=titles[i]}});
+  }).catch(()=>{});
+}
+function itemHTML(o,cn){
+  const title=o.title||o.objectName||"";
+  const sub=[oDate(o),cn?cnDyn(o):westName(o)].filter(Boolean).join(" / ");
+  return `<a class="p-item" href="${esc(o.objectURL)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(o.primaryImageSmall)}" alt="${esc(title)}"><span class="p-t" data-en="${esc(title)}">${esc(title)}</span><span class="p-d">${esc(sub)}</span></a>`;
+}
+async function loadPeriod(el){
+  const y=parseInt(el.dataset.py,10),r=el.dataset.pr||"";
+  if(!Number.isInteger(y)||y===0)return;
+  const wl=MQ[r]?rgName(r):"歐洲",wt=MQ[r]||MQ_EU;
+  el.innerHTML=`<h4 class="p-h">同一時期的東西方文物</h4>
+<div class="p-row"><span class="p-tag w">${esc(wl)}</span><div class="p-items" data-side="w"><p class="msg">正在找大都會博物館的館藏</p></div></div>
+<div class="p-row"><span class="p-tag c">中國</span><div class="p-items" data-side="c"><p class="msg">正在找大都會博物館的館藏</p></div></div>
+<div class="p-wiki"><h4 class="p-h">${y<0?"西元前 "+(-y):"西元 "+y} 年，世界上還發生的事</h4><div class="p-wl"><p class="msg">正在讀維基百科</p></div></div>
+<p class="p-src">文物：大都會藝術博物館開放館藏，公有領域 / 大事：中文維基百科</p>`;
+  const fill=async(side,terms,cn)=>{
+    const box=el.querySelector(`[data-side="${side}"]`);
+    try{
+      const {w,objs}=await cached(`m|${y}|${terms.join(",")}`,()=>metSide(terms,y));
+      if(!objs.length){box.innerHTML=`<p class="msg">大都會博物館這個年代沒有找到合適的館藏。</p>`;return true}
+      box.innerHTML=objs.map(o=>itemHTML(o,cn)).join("");
+      box.previousElementSibling.insertAdjacentHTML("beforeend",`<small>前後 ${w} 年內</small>`);
+      return [...box.querySelectorAll(".p-t")];
+    }catch(_){box.closest(".p-row").remove();return false}
+  };
+  const [a,b,wk]=await Promise.all([
+    fill("w",wt,false),fill("c",MQ_CN,true),
+    cached(`w|${y}`,()=>wikiYear(y)).then(d=>{
+      const box=el.querySelector(".p-wl");
+      if(!d.items.length){el.querySelector(".p-wiki").remove();return true}
+      box.innerHTML=`<ul>${d.items.slice(0,6).map(s=>`<li>${esc(s)}</li>`).join("")}</ul><a class="p-link" href="${esc(d.url)}" target="_blank" rel="noopener">${d.items.length>6?"看全部大事":"看維基百科原文"}</a>`;
+      return true;
+    }).catch(()=>{const x=el.querySelector(".p-wiki");if(x)x.remove();return false})
+  ]);
+  if(a===false&&b===false&&wk===false){el.remove();return}
+  if(a===false&&b===false){const h=el.querySelector(".p-h");if(h)h.remove()}
+  translateTitles([...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])]);
+}
+function guessRegion(raw){
+  const s=norm(raw);
+  for(const k in RALIAS)if(RALIAS[k].split(" ").some(w=>s.includes(norm(w))))return k;
+  return "";
+}
+const pIO=("IntersectionObserver" in window)?new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){pIO.unobserve(en.target);loadPeriod(en.target)}}),{rootMargin:"300px 0px"}):null;
+function armPeriods(){
+  document.querySelectorAll(".period:not([data-armed])").forEach(el=>{el.dataset.armed="1";if(pIO)pIO.observe(el);else loadPeriod(el)});
+}
+new MutationObserver(armPeriods).observe(document.querySelector("main"),{childList:true,subtree:true});
+
 // ---------- 啟動 ----------
 (function start(){
   let k=location.hash.slice(1);
@@ -778,6 +954,7 @@ document.addEventListener("click",ev=>{
   setRegion(k,true);
   $("#q").value="麥哲倫出海";runFind(false);
   lookup(476);
+  armPeriods();
 })();
 </script>
 <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}</script>
